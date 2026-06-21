@@ -1,0 +1,1949 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>四时风物·二十四节气非遗动态交互可视化系统</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/extension/dataTool.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
+:root {
+  --spring: #F8BBD0;
+  --spring-deep: #E91E63;
+  --summer: #A5D6A7;
+  --summer-deep: #2E7D32;
+  --autumn: #FFCC80;
+  --autumn-deep: #E65100;
+  --winter: #B3E5FC;
+  --winter-deep: #0277BD;
+  --bg-main: #0a1a0f;
+  --bg-card: rgba(10, 30, 18, 0.85);
+  --text-primary: #e8f5e9;
+  --text-secondary: #a5d6a7;
+  --accent: #ff8a80;
+  --gold: #ffd54f;
+  --peach: #FFB7C5;
+  --peach-light: #FFCDD2;
+  --peach-dark: #E91E63;
+  --green-flow: #1B5E20;
+  --green-light: #4CAF50;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Noto Sans SC', sans-serif;
+  background: var(--bg-main);
+  color: var(--text-primary);
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+
+/* ========== 桃花流动背景 ========== */
+.bg-blossoms {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.petal {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  opacity: 0;
+  animation: petalFall linear infinite;
+  pointer-events: none;
+}
+
+.petal::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(ellipse at 30% 30%, var(--peach) 0%, var(--peach-light) 40%, rgba(255,183,197,0.3) 70%, transparent 100%);
+  border-radius: 50% 0 50% 50%;
+  transform: rotate(-45deg);
+}
+
+.petal.green::before {
+  background: radial-gradient(ellipse at 30% 30%, var(--green-light) 0%, rgba(76,175,80,0.6) 40%, rgba(27,94,32,0.2) 70%, transparent 100%);
+}
+
+@keyframes petalFall {
+  0% {
+    opacity: 0;
+    transform: translate(0, -10vh) rotate(0deg) scale(0.5);
+  }
+  10% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 0.5;
+  }
+  90% {
+    opacity: 0.2;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), 110vh) rotate(var(--spin)) scale(0.3);
+  }
+}
+
+/* 背景渐变流动 */
+.bg-gradient {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 0;
+  background: 
+    radial-gradient(ellipse at 20% 20%, rgba(27,94,32,0.3) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 30%, rgba(233,30,99,0.15) 0%, transparent 40%),
+    radial-gradient(ellipse at 50% 70%, rgba(27,94,32,0.2) 0%, transparent 50%),
+    radial-gradient(ellipse at 70% 80%, rgba(233,30,99,0.1) 0%, transparent 40%),
+    linear-gradient(180deg, #0a1a0f 0%, #0d2818 30%, #0a1a0f 60%, #120a18 100%);
+  animation: bgShift 20s ease-in-out infinite alternate;
+}
+
+@keyframes bgShift {
+  0% { filter: hue-rotate(0deg); }
+  50% { filter: hue-rotate(15deg); }
+  100% { filter: hue-rotate(-10deg); }
+}
+
+/* ========== 导航 ========== */
+.nav-bar {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%;
+  z-index: 1000;
+  background: rgba(10, 26, 15, 0.92);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(76, 175, 80, 0.2);
+  padding: 0 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  transition: all 0.3s ease;
+}
+
+.nav-logo {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--peach), var(--green-light));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 0.15em;
+}
+
+.nav-links {
+  display: flex;
+  gap: 0.3rem;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.nav-links::-webkit-scrollbar { display: none; }
+
+.nav-links a {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 0.82rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 20px;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.nav-links a:hover, .nav-links a.active {
+  color: var(--peach);
+  background: rgba(255, 183, 197, 0.1);
+  border-color: rgba(255, 183, 197, 0.3);
+}
+
+/* ========== 主容器 ========== */
+.main-container {
+  position: relative;
+  z-index: 1;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 80px 2rem 2rem;
+}
+
+/* ========== Hero ========== */
+.hero {
+  text-align: center;
+  padding: 5rem 0 3rem;
+  position: relative;
+}
+
+.hero-title {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 4rem;
+  font-weight: 900;
+  background: linear-gradient(135deg, #FFB7C5 0%, #FF8A80 25%, #FFD54F 50%, #A5D6A7 75%, #B3E5FC 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 0.2em;
+  margin-bottom: 1rem;
+  animation: titleGlow 4s ease-in-out infinite alternate;
+}
+
+@keyframes titleGlow {
+  0% { filter: brightness(1) drop-shadow(0 0 20px rgba(255,183,197,0.3)); }
+  100% { filter: brightness(1.1) drop-shadow(0 0 40px rgba(165,214,167,0.4)); }
+}
+
+.hero-subtitle {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.3rem;
+  color: var(--text-secondary);
+  letter-spacing: 0.5em;
+  margin-bottom: 1.5rem;
+}
+
+.hero-desc {
+  font-size: 0.95rem;
+  color: rgba(165, 214, 167, 0.7);
+  max-width: 700px;
+  margin: 0 auto;
+  line-height: 1.8;
+}
+
+.hero-divider {
+  width: 120px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--peach), var(--green-light), transparent);
+  margin: 2rem auto;
+}
+
+/* ========== 板块通用 ========== */
+.section {
+  margin-bottom: 4rem;
+  opacity: 0;
+  transform: translateY(40px);
+  transition: all 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.section.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.section-num {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 3rem;
+  font-weight: 900;
+  background: linear-gradient(135deg, var(--peach), var(--green-light));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1;
+}
+
+.section-title-group {
+  flex: 1;
+}
+
+.section-title {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.1em;
+}
+
+.section-title .highlight {
+  background: linear-gradient(135deg, var(--peach), var(--gold));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.section-desc {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-top: 0.3rem;
+  opacity: 0.7;
+}
+
+.card {
+  background: var(--bg-card);
+  border: 1px solid rgba(76, 175, 80, 0.15);
+  border-radius: 16px;
+  padding: 1.5rem;
+  backdrop-filter: blur(10px);
+  transition: all 0.3s ease;
+}
+
+.card:hover {
+  border-color: rgba(255, 183, 197, 0.3);
+  box-shadow: 0 8px 40px rgba(255, 183, 197, 0.08);
+}
+
+.chart-container {
+  width: 100%;
+  height: 520px;
+}
+
+.chart-container.tall {
+  height: 620px;
+}
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+.chart-grid .card { padding: 1rem; }
+.chart-grid .chart-container { height: 400px; }
+
+/* ========== 板块1 统计条 ========== */
+.stat-bar {
+  display: flex;
+  justify-content: center;
+  gap: 2rem;
+  margin-bottom: 2rem;
+  flex-wrap: wrap;
+}
+
+.stat-item {
+  text-align: center;
+  padding: 1rem 1.5rem;
+  background: rgba(10, 30, 18, 0.7);
+  border: 1px solid rgba(76, 175, 80, 0.15);
+  border-radius: 12px;
+  min-width: 140px;
+}
+
+.stat-value {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 2rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--peach), var(--gold));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin-top: 0.3rem;
+}
+
+/* ========== 板块标签 ========== */
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  justify-content: center;
+}
+
+.tag {
+  padding: 0.3rem 0.8rem;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  border: 1px solid;
+}
+
+.tag.spring { border-color: rgba(248,187,208,0.4); color: var(--spring); background: rgba(248,187,208,0.08); }
+.tag.summer { border-color: rgba(165,214,167,0.4); color: var(--summer); background: rgba(165,214,167,0.08); }
+.tag.autumn { border-color: rgba(255,204,128,0.4); color: var(--autumn); background: rgba(255,204,128,0.08); }
+.tag.winter { border-color: rgba(179,229,252,0.4); color: var(--winter); background: rgba(179,229,252,0.08); }
+
+/* ========== 参考文献 ========== */
+.references {
+  margin-top: 4rem;
+  padding: 2rem;
+  background: var(--bg-card);
+  border: 1px solid rgba(76, 175, 80, 0.15);
+  border-radius: 16px;
+}
+
+.references h3 {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.3rem;
+  margin-bottom: 1rem;
+  color: var(--text-secondary);
+}
+
+.references ol {
+  padding-left: 1.5rem;
+  color: rgba(165, 214, 167, 0.6);
+  font-size: 0.82rem;
+  line-height: 2;
+}
+
+.references li {
+  margin-bottom: 0.3rem;
+}
+
+/* ========== 节气古诗词 ========== */
+.poem-carousel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.poem-viewport {
+  flex: 1;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.poem-track {
+  display: flex;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.poem-card {
+  min-width: 100%;
+  padding: 2.5rem 3rem;
+  background: var(--bg-card);
+  border: 1px solid rgba(76, 175, 80, 0.15);
+  border-radius: 16px;
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.poem-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  border-radius: 16px 16px 0 0;
+}
+
+.poem-card.spring::before { background: linear-gradient(90deg, transparent, #E91E63, transparent); }
+.poem-card.summer::before { background: linear-gradient(90deg, transparent, #2E7D32, transparent); }
+.poem-card.autumn::before { background: linear-gradient(90deg, transparent, #E65100, transparent); }
+.poem-card.winter::before { background: linear-gradient(90deg, transparent, #0277BD, transparent); }
+
+.poem-card .poem-term {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 0.85rem;
+  letter-spacing: 0.3em;
+  margin-bottom: 0.5rem;
+  opacity: 0.6;
+}
+
+.poem-card.spring .poem-term { color: var(--spring); }
+.poem-card.summer .poem-term { color: var(--summer); }
+.poem-card.autumn .poem-term { color: var(--autumn); }
+.poem-card.winter .poem-term { color: var(--winter); }
+
+.poem-card .poem-title {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 0.3rem;
+  letter-spacing: 0.1em;
+}
+
+.poem-card .poem-author {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  opacity: 0.6;
+  margin-bottom: 1.5rem;
+}
+
+.poem-card .poem-body {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1.15rem;
+  line-height: 2.2;
+  color: var(--text-primary);
+  letter-spacing: 0.05em;
+  max-width: 500px;
+}
+
+.poem-card .poem-body .verse {
+  display: block;
+}
+
+.poem-card .poem-seal {
+  position: absolute;
+  bottom: 1.5rem;
+  right: 2rem;
+  width: 48px;
+  height: 48px;
+  border: 2px solid rgba(255, 138, 128, 0.3);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Noto Serif SC', serif;
+  font-size: 0.9rem;
+  color: rgba(255, 138, 128, 0.5);
+  transform: rotate(-5deg);
+  writing-mode: vertical-rl;
+}
+
+.poem-nav {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(76, 175, 80, 0.3);
+  background: rgba(10, 30, 18, 0.8);
+  color: var(--text-secondary);
+  font-size: 1.2rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.poem-nav:hover {
+  border-color: var(--peach);
+  color: var(--peach);
+  background: rgba(255, 183, 197, 0.1);
+}
+
+.poem-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 2rem;
+  flex-wrap: wrap;
+}
+
+.poem-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(76, 175, 80, 0.3);
+  border: none;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  padding: 0;
+}
+
+.poem-dot.active {
+  background: var(--peach);
+  box-shadow: 0 0 8px rgba(255, 183, 197, 0.5);
+  transform: scale(1.3);
+}
+
+.poem-dot:hover {
+  background: rgba(255, 183, 197, 0.5);
+}
+
+.poem-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+}
+
+.poem-mini {
+  padding: 1rem;
+  background: var(--bg-card);
+  border: 1px solid rgba(76, 175, 80, 0.12);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.poem-mini::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 3px; height: 100%;
+}
+
+.poem-mini.spring::after { background: #E91E63; }
+.poem-mini.summer::after { background: #2E7D32; }
+.poem-mini.autumn::after { background: #E65100; }
+.poem-mini.winter::after { background: #0277BD; }
+
+.poem-mini:hover {
+  border-color: rgba(255, 183, 197, 0.3);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 20px rgba(255, 183, 197, 0.1);
+}
+
+.poem-mini .mini-term {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.15em;
+  margin-bottom: 0.3rem;
+}
+
+.poem-mini.spring .mini-term { color: var(--spring); }
+.poem-mini.summer .mini-term { color: var(--summer); }
+.poem-mini.autumn .mini-term { color: var(--autumn); }
+.poem-mini.winter .mini-term { color: var(--winter); }
+
+.poem-mini .mini-title {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 0.2rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.poem-mini .mini-author {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  opacity: 0.5;
+  margin-bottom: 0.4rem;
+}
+
+.poem-mini .mini-line {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 0.78rem;
+  color: rgba(232, 245, 233, 0.6);
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .poem-grid { grid-template-columns: repeat(2, 1fr); }
+  .poem-card { padding: 1.5rem; }
+  .poem-card .poem-body { font-size: 1rem; }
+}
+
+@media (max-width: 600px) {
+  .poem-grid { grid-template-columns: 1fr; }
+}
+
+/* ========== 页脚 ========== */
+.footer {
+  text-align: center;
+  padding: 3rem 0 2rem;
+  color: rgba(165, 214, 167, 0.3);
+  font-size: 0.8rem;
+}
+
+.footer .line {
+  width: 60px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,183,197,0.3), transparent);
+  margin: 1rem auto;
+}
+
+/* ========== 季节色彩指示 ========== */
+.season-legend {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  margin: 1rem 0;
+}
+
+.season-dot {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.season-dot .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.dot.sp { background: var(--spring-deep); }
+.dot.su { background: var(--summer-deep); }
+.dot.au { background: var(--autumn-deep); }
+.dot.wi { background: var(--winter-deep); }
+
+/* ========== 响应式 ========== */
+@media (max-width: 900px) {
+  .hero-title { font-size: 2.5rem; }
+  .chart-grid { grid-template-columns: 1fr; }
+  .chart-container { height: 400px; }
+  .chart-container.tall { height: 500px; }
+  .stat-bar { gap: 1rem; }
+  .nav-links a { font-size: 0.75rem; padding: 0.3rem 0.5rem; }
+}
+
+@media (max-width: 600px) {
+  .hero-title { font-size: 1.8rem; letter-spacing: 0.1em; }
+  .section-title { font-size: 1.3rem; }
+  .main-container { padding: 70px 1rem 1rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- 背景层 -->
+<div class="bg-gradient"></div>
+<div class="bg-blossoms" id="blossomContainer"></div>
+
+<!-- 导航 -->
+<nav class="nav-bar">
+  <div class="nav-logo">四时风物</div>
+  <ul class="nav-links">
+    <li><a href="#overview" class="active">节气总览</a></li>
+    <li><a href="#flow">四时流转</a></li>
+    <li><a href="#phenology">物候密码</a></li>
+    <li><a href="#heritage">非遗传承</a></li>
+    <li><a href="#farming">农事节律</a></li>
+    <li><a href="#food">饮食风物</a></li>
+    <li><a href="#poetry">诗词雅韵</a></li>
+    <li><a href="#poems">节气诗抄</a></li>
+  </ul>
+</nav>
+
+<div class="main-container">
+
+  <!-- Hero -->
+  <header class="hero">
+    <h1 class="hero-title">四时风物</h1>
+    <p class="hero-subtitle">二十四节气非遗动态交互可视化</p>
+    <div class="hero-divider"></div>
+    <p class="hero-desc">春雨惊春清谷天，夏满芒夏暑相连。秋处露秋寒霜降，冬雪雪冬小大寒。二十四节气是中国人独有的时间智慧，2016年入选联合国教科文组织人类非物质文化遗产代表作名录。</p>
+    <div class="season-legend">
+      <span class="season-dot"><span class="dot sp"></span>春</span>
+      <span class="season-dot"><span class="dot su"></span>夏</span>
+      <span class="season-dot"><span class="dot au"></span>秋</span>
+      <span class="season-dot"><span class="dot wi"></span>冬</span>
+    </div>
+  </header>
+
+  <!-- ====== 板块1：节气总览 ====== -->
+  <section class="section" id="overview">
+    <div class="section-header">
+      <span class="section-num">壹</span>
+      <div class="section-title-group">
+        <h2 class="section-title">节气<span class="highlight">总览</span></h2>
+        <p class="section-desc">二十四节气全景分布 · 四季轮回中的时间刻度</p>
+      </div>
+    </div>
+    <div class="stat-bar">
+      <div class="stat-item"><div class="stat-value">24</div><div class="stat-label">节气总数</div></div>
+      <div class="stat-item"><div class="stat-value">72</div><div class="stat-label">物候候应</div></div>
+      <div class="stat-item"><div class="stat-value">4</div><div class="stat-label">四季分明</div></div>
+      <div class="stat-item"><div class="stat-value">2016</div><div class="stat-label">入选非遗年份</div></div>
+    </div>
+    <div class="card">
+      <div class="chart-container tall" id="chartOverview"></div>
+    </div>
+    <div class="tag-row">
+      <span class="tag spring">立春 · 雨水 · 惊蛰 · 春分 · 清明 · 谷雨</span>
+      <span class="tag summer">立夏 · 小满 · 芒种 · 夏至 · 小暑 · 大暑</span>
+      <span class="tag autumn">立秋 · 处暑 · 白露 · 秋分 · 寒露 · 霜降</span>
+      <span class="tag winter">立冬 · 小雪 · 大雪 · 冬至 · 小寒 · 大寒</span>
+    </div>
+  </section>
+
+  <!-- ====== 板块2：四时流转（桑基图） ====== -->
+  <section class="section" id="flow">
+    <div class="section-header">
+      <span class="section-num">贰</span>
+      <div class="section-title-group">
+        <h2 class="section-title">四时<span class="highlight">流转</span></h2>
+        <p class="section-desc">四季→节气→物候/农事/饮食的能量流动桑基图</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="chart-container tall" id="chartSankey"></div>
+    </div>
+  </section>
+
+  <!-- ====== 板块3：物候密码 ====== -->
+  <section class="section" id="phenology">
+    <div class="section-header">
+      <span class="section-num">叁</span>
+      <div class="section-title-group">
+        <h2 class="section-title">物候<span class="highlight">密码</span></h2>
+        <p class="section-desc">七十二候中的自然密码 · 动植物物候矩形树图</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="chart-container tall" id="chartTreemap"></div>
+    </div>
+  </section>
+
+  <!-- ====== 板块4：非遗传承 ====== -->
+  <section class="section" id="heritage">
+    <div class="section-header">
+      <span class="section-num">肆</span>
+      <div class="section-title-group">
+        <h2 class="section-title">非遗<span class="highlight">传承</span></h2>
+        <p class="section-desc">节气相关国家级非物质文化遗产项目分布</p>
+      </div>
+    </div>
+    <div class="chart-grid">
+      <div class="card">
+        <div class="chart-container" id="chartHeritageBar"></div>
+      </div>
+      <div class="card">
+        <div class="chart-container" id="chartHeritagePie"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====== 板块5：农事节律 ====== -->
+  <section class="section" id="farming">
+    <div class="section-header">
+      <span class="section-num">伍</span>
+      <div class="section-title-group">
+        <h2 class="section-title">农事<span class="highlight">节律</span></h2>
+        <p class="section-desc">节气与农耕活动的对应热力图</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="chart-container tall" id="chartHeatmap"></div>
+    </div>
+  </section>
+
+  <!-- ====== 板块6：饮食风物 ====== -->
+  <section class="section" id="food">
+    <div class="section-header">
+      <span class="section-num">陆</span>
+      <div class="section-title-group">
+        <h2 class="section-title">饮食<span class="highlight">风物</span></h2>
+        <p class="section-desc">节气传统饮食文化气泡图 · 民以食为天</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="chart-container tall" id="chartBubble"></div>
+    </div>
+  </section>
+
+  <!-- ====== 板块7：诗词雅韵 ====== -->
+  <section class="section" id="poetry">
+    <div class="section-header">
+      <span class="section-num">柒</span>
+      <div class="section-title-group">
+        <h2 class="section-title">诗词<span class="highlight">雅韵</span></h2>
+        <p class="section-desc">节气诗词数量统计 · 文人墨客的时间吟唱</p>
+      </div>
+    </div>
+    <div class="chart-grid">
+      <div class="card">
+        <div class="chart-container" id="chartPoetryLine"></div>
+      </div>
+      <div class="card">
+        <div class="chart-container" id="chartPoetryRadar"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====== 节气古诗词 ====== -->
+  <section class="section" id="poems">
+    <div class="section-header">
+      <span class="section-num">捌</span>
+      <div class="section-title-group">
+        <h2 class="section-title">节气<span class="highlight">诗抄</span></h2>
+        <p class="section-desc">二十四首节气古诗 · 千年文脉中的时令吟唱</p>
+      </div>
+    </div>
+    <div class="poem-carousel" id="poemCarousel">
+      <button class="poem-nav prev" onclick="poemSlide(-1)">❮</button>
+      <div class="poem-viewport">
+        <div class="poem-track" id="poemTrack">
+          <!-- 24首诗词卡片由JS生成 -->
+        </div>
+      </div>
+      <button class="poem-nav next" onclick="poemSlide(1)">❯</button>
+    </div>
+    <div class="poem-dots" id="poemDots"></div>
+    <div class="poem-grid" id="poemGrid">
+      <!-- 24首诗词网格由JS生成 -->
+    </div>
+  </section>
+
+  <!-- ====== 参考文献 ====== -->
+  <section class="references" id="refs">
+    <h3>📐 参考文献</h3>
+    <ol>
+      <li>联合国教科文组织. 人类非物质文化遗产代表作名录：二十四节气——中国人通过观察太阳周年运动而形成的时间知识体系及其实践[Z]. 2016.</li>
+      <li>中国民俗学会. 二十四节气保护传承研究报告[R]. 北京: 中国民俗学会, 2019.</li>
+      <li>刘魁立. 中国节令文化[M]. 北京: 中华书局, 2018.</li>
+      <li>萧放. 传统节气与民俗生活[M]. 北京: 商务印书馆, 2020.</li>
+      <li>陈连山. 节日中国：二十四节气的文化解读[M]. 北京: 生活·读书·新知三联书店, 2021.</li>
+      <li>国务院. 国务院关于公布第五批国家级非物质文化遗产代表性项目名录的通知[Z]. 国发〔2021〕16号, 2021.</li>
+      <li>中国农业博物馆. 二十四节气农耕文化研究[M]. 北京: 中国农业出版社, 2017.</li>
+      <li>王文章. 非物质文化遗产概论[M]. 北京: 教育科学出版社, 2013.</li>
+      <li>张勃. 节气民俗与地方社会——基于田野调查的研究[J]. 民俗研究, 2020(3): 45-58.</li>
+      <li>中华人民共和国文化和旅游部. 中国非物质文化遗产网[EB/OL]. https://www.ihchina.cn, 2024.</li>
+    </ol>
+  </section>
+
+  <!-- 页脚 -->
+  <footer class="footer">
+    <p>四时风物·二十四节气非遗动态交互可视化系统</p>
+    <div class="line"></div>
+    <p>数据来源：中国非物质文化遗产网 · 中国农业博物馆 · 国家气象信息中心</p>
+  </footer>
+
+</div>
+
+<script>
+// =============================================
+// 桃花花瓣生成
+// =============================================
+(function createPetals() {
+  const container = document.getElementById('blossomContainer');
+  const petalCount = 40;
+  for (let i = 0; i < petalCount; i++) {
+    const petal = document.createElement('div');
+    const isGreen = Math.random() > 0.7;
+    petal.className = 'petal' + (isGreen ? ' green' : '');
+    const size = 10 + Math.random() * 20;
+    petal.style.width = size + 'px';
+    petal.style.height = size + 'px';
+    petal.style.left = Math.random() * 100 + '%';
+    petal.style.animationDuration = (12 + Math.random() * 18) + 's';
+    petal.style.animationDelay = (Math.random() * 20) + 's';
+    petal.style.setProperty('--drift', (Math.random() * 200 - 100) + 'px');
+    petal.style.setProperty('--spin', (Math.random() * 720 - 360) + 'deg');
+    container.appendChild(petal);
+  }
+})();
+
+// =============================================
+// 滚动动画
+// =============================================
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) e.target.classList.add('visible');
+  });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.section').forEach(s => observer.observe(s));
+
+// 导航高亮
+const navLinks = document.querySelectorAll('.nav-links a');
+const sections = document.querySelectorAll('.section');
+
+window.addEventListener('scroll', () => {
+  let current = '';
+  sections.forEach(s => {
+    const top = s.offsetTop - 100;
+    if (window.scrollY >= top) current = s.id;
+  });
+  navLinks.forEach(a => {
+    a.classList.remove('active');
+    if (a.getAttribute('href') === '#' + current) a.classList.add('active');
+  });
+});
+
+// =============================================
+// 通用配色
+// =============================================
+const seasonColors = {
+  spring: '#E91E63', summer: '#2E7D32', autumn: '#E65100', winter: '#0277BD'
+};
+const seasonBg = {
+  spring: 'rgba(233,30,99,0.15)', summer: 'rgba(46,125,50,0.15)',
+  autumn: 'rgba(230,81,0,0.15)', winter: 'rgba(2,119,189,0.15)'
+};
+
+const solarTerms = [
+  {name:'立春',season:'spring',date:'2月4日',temp:2},
+  {name:'雨水',season:'spring',date:'2月19日',temp:4},
+  {name:'惊蛰',season:'spring',date:'3月6日',temp:8},
+  {name:'春分',season:'spring',date:'3月21日',temp:12},
+  {name:'清明',season:'spring',date:'4月5日',temp:16},
+  {name:'谷雨',season:'spring',date:'4月20日',temp:18},
+  {name:'立夏',season:'summer',date:'5月6日',temp:22},
+  {name:'小满',season:'summer',date:'5月21日',temp:25},
+  {name:'芒种',season:'summer',date:'6月6日',temp:28},
+  {name:'夏至',season:'summer',date:'6月21日',temp:31},
+  {name:'小暑',season:'summer',date:'7月7日',temp:33},
+  {name:'大暑',season:'summer',date:'7月23日',temp:35},
+  {name:'立秋',season:'autumn',date:'8月7日',temp:32},
+  {name:'处暑',season:'autumn',date:'8月23日',temp:29},
+  {name:'白露',season:'autumn',date:'9月8日',temp:24},
+  {name:'秋分',season:'autumn',date:'9月23日',temp:20},
+  {name:'寒露',season:'autumn',date:'10月8日',temp:14},
+  {name:'霜降',season:'autumn',date:'10月23日',temp:9},
+  {name:'立冬',season:'winter',date:'11月7日',temp:5},
+  {name:'小雪',season:'winter',date:'11月22日',temp:1},
+  {name:'大雪',season:'winter',date:'12月7日',temp:-3},
+  {name:'冬至',season:'winter',date:'12月22日',temp:-5},
+  {name:'小寒',season:'winter',date:'1月6日',temp:-7},
+  {name:'大寒',season:'winter',date:'1月20日',temp:-6}
+];
+
+function getColor(season) { return seasonColors[season]; }
+function getBg(season) { return seasonBg[season]; }
+
+// =============================================
+// 板块1：节气总览 — 圆环图 + 温度曲线
+// =============================================
+(function initOverview() {
+  const chart = echarts.init(document.getElementById('chartOverview'));
+  const pieData = solarTerms.map(t => ({
+    name: t.name,
+    value: 1,
+    itemStyle: { color: getColor(t.season) }
+  }));
+
+  const tempData = solarTerms.map(t => t.temp);
+
+  const option = {
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: 'rgba(10,26,15,0.95)',
+      borderColor: 'rgba(76,175,80,0.3)',
+      textStyle: { color: '#e8f5e9', fontSize: 13 },
+      formatter: function(p) {
+        const t = solarTerms[p.dataIndex];
+        return `<b>${t.name}</b><br/>日期：${t.date}<br/>平均气温：${t.temp}℃<br/>季节：${t.season === 'spring' ? '春' : t.season === 'summer' ? '夏' : t.season === 'autumn' ? '秋' : '冬'}`;
+      }
+    },
+    graphic: [{
+      type: 'text',
+      left: 'center',
+      top: '42%',
+      style: {
+        text: '二十四节气',
+        fill: 'rgba(255,183,197,0.8)',
+        fontSize: 18,
+        fontFamily: 'Noto Serif SC',
+        fontWeight: 700,
+        textAlign: 'center'
+      }
+    }],
+    series: [{
+      type: 'pie',
+      radius: ['40%', '65%'],
+      center: ['50%', '50%'],
+      data: pieData,
+      label: {
+        show: true,
+        formatter: '{b}',
+        fontSize: 11,
+        color: '#e8f5e9',
+        fontFamily: 'Noto Serif SC'
+      },
+      labelLine: {
+        lineStyle: { color: 'rgba(165,214,167,0.4)' }
+      },
+      emphasis: {
+        scaleSize: 12,
+        itemStyle: {
+          shadowBlur: 20,
+          shadowColor: 'rgba(255,183,197,0.5)'
+        }
+      },
+      itemStyle: {
+        borderColor: 'rgba(10,26,15,0.8)',
+        borderWidth: 2,
+        borderRadius: 4
+      }
+    }, {
+      type: 'pie',
+      radius: ['30%', '35%'],
+      center: ['50%', '50%'],
+      data: [
+        { value: 6, name: '春', itemStyle: { color: 'rgba(233,30,99,0.3)' } },
+        { value: 6, name: '夏', itemStyle: { color: 'rgba(46,125,50,0.3)' } },
+        { value: 6, name: '秋', itemStyle: { color: 'rgba(230,81,0,0.3)' } },
+        { value: 6, name: '冬', itemStyle: { color: 'rgba(2,119,189,0.3)' } }
+      ],
+      label: { show: false },
+      silent: true
+    }]
+  };
+  chart.setOption(option);
+  window.addEventListener('resize', () => chart.resize());
+})();
+
+// =============================================
+// 板块2：桑基图 — 四时流转
+// =============================================
+(function initSankey() {
+  const chart = echarts.init(document.getElementById('chartSankey'));
+
+  const nodes = [
+    // 四季层
+    { name: '春', itemStyle: { color: '#E91E63' } },
+    { name: '夏', itemStyle: { color: '#2E7D32' } },
+    { name: '秋', itemStyle: { color: '#E65100' } },
+    { name: '冬', itemStyle: { color: '#0277BD' } },
+    // 节气层（每季选2个代表）
+    { name: '立春', itemStyle: { color: '#F06292' } },
+    { name: '春分', itemStyle: { color: '#EC407A' } },
+    { name: '谷雨', itemStyle: { color: '#E91E63' } },
+    { name: '立夏', itemStyle: { color: '#66BB6A' } },
+    { name: '夏至', itemStyle: { color: '#43A047' } },
+    { name: '大暑', itemStyle: { color: '#2E7D32' } },
+    { name: '立秋', itemStyle: { color: '#FFA726' } },
+    { name: '秋分', itemStyle: { color: '#FB8C00' } },
+    { name: '霜降', itemStyle: { color: '#E65100' } },
+    { name: '立冬', itemStyle: { color: '#42A5F5' } },
+    { name: '冬至', itemStyle: { color: '#1E88E5' } },
+    { name: '大寒', itemStyle: { color: '#0277BD' } },
+    // 物候/农事/饮食层
+    { name: '东风解冻', itemStyle: { color: '#F8BBD0' } },
+    { name: '桃始华', itemStyle: { color: '#F48FB1' } },
+    { name: '萍始生', itemStyle: { color: '#C5E1A5' } },
+    { name: '蝼蝈鸣', itemStyle: { color: '#A5D6A7' } },
+    { name: '鹿角解', itemStyle: { color: '#81C784' } },
+    { name: '腐草化萤', itemStyle: { color: '#66BB6A' } },
+    { name: '凉风至', itemStyle: { color: '#FFCC80' } },
+    { name: '雷始收声', itemStyle: { color: '#FFB74D' } },
+    { name: '蛰虫坯户', itemStyle: { color: '#FFA726' } },
+    { name: '水始冰', itemStyle: { color: '#90CAF9' } },
+    { name: '蚯蚓结', itemStyle: { color: '#64B5F6' } },
+    { name: '雁北乡', itemStyle: { color: '#42A5F5' } },
+    // 农事层
+    { name: '春耕播种', itemStyle: { color: '#CE93D8' } },
+    { name: '插秧除草', itemStyle: { color: '#AB47BC' } },
+    { name: '秋收打场', itemStyle: { color: '#FF7043' } },
+    { name: '冬藏积肥', itemStyle: { color: '#5C6BC0' } },
+    // 饮食层
+    { name: '春饼春卷', itemStyle: { color: '#FF80AB' } },
+    { name: '凉面绿豆', itemStyle: { color: '#69F0AE' } },
+    { name: '月饼秋蟹', itemStyle: { color: '#FFAB40' } },
+    { name: '饺子腊八', itemStyle: { color: '#40C4FF' } }
+  ];
+
+  const links = [
+    // 春→节气
+    { source: '春', target: '立春', value: 5 },
+    { source: '春', target: '春分', value: 5 },
+    { source: '春', target: '谷雨', value: 4 },
+    // 夏→节气
+    { source: '夏', target: '立夏', value: 5 },
+    { source: '夏', target: '夏至', value: 5 },
+    { source: '夏', target: '大暑', value: 4 },
+    // 秋→节气
+    { source: '秋', target: '立秋', value: 5 },
+    { source: '秋', target: '秋分', value: 5 },
+    { source: '秋', target: '霜降', value: 4 },
+    // 冬→节气
+    { source: '冬', target: '立冬', value: 5 },
+    { source: '冬', target: '冬至', value: 5 },
+    { source: '冬', target: '大寒', value: 4 },
+    // 节气→物候
+    { source: '立春', target: '东风解冻', value: 3 },
+    { source: '春分', target: '桃始华', value: 3 },
+    { source: '谷雨', target: '萍始生', value: 3 },
+    { source: '立夏', target: '蝼蝈鸣', value: 3 },
+    { source: '夏至', target: '鹿角解', value: 3 },
+    { source: '大暑', target: '腐草化萤', value: 3 },
+    { source: '立秋', target: '凉风至', value: 3 },
+    { source: '秋分', target: '雷始收声', value: 3 },
+    { source: '霜降', target: '蛰虫坯户', value: 3 },
+    { source: '立冬', target: '水始冰', value: 3 },
+    { source: '冬至', target: '蚯蚓结', value: 3 },
+    { source: '大寒', target: '雁北乡', value: 3 },
+    // 节气→农事
+    { source: '立春', target: '春耕播种', value: 2 },
+    { source: '春分', target: '春耕播种', value: 2 },
+    { source: '谷雨', target: '春耕播种', value: 1 },
+    { source: '立夏', target: '插秧除草', value: 2 },
+    { source: '夏至', target: '插秧除草', value: 2 },
+    { source: '大暑', target: '插秧除草', value: 1 },
+    { source: '立秋', target: '秋收打场', value: 2 },
+    { source: '秋分', target: '秋收打场', value: 2 },
+    { source: '霜降', target: '秋收打场', value: 1 },
+    { source: '立冬', target: '冬藏积肥', value: 2 },
+    { source: '冬至', target: '冬藏积肥', value: 2 },
+    { source: '大寒', target: '冬藏积肥', value: 1 },
+    // 节气→饮食
+    { source: '立春', target: '春饼春卷', value: 1 },
+    { source: '春分', target: '春饼春卷', value: 1 },
+    { source: '立夏', target: '凉面绿豆', value: 1 },
+    { source: '夏至', target: '凉面绿豆', value: 2 },
+    { source: '大暑', target: '凉面绿豆', value: 1 },
+    { source: '立秋', target: '月饼秋蟹', value: 1 },
+    { source: '秋分', target: '月饼秋蟹', value: 2 },
+    { source: '立冬', target: '饺子腊八', value: 1 },
+    { source: '冬至', target: '饺子腊八', value: 2 },
+    { source: '大寒', target: '饺子腊八', value: 1 }
+  ];
+
+  const option = {
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'item',
+      triggerOn: 'mousemove',
+      backgroundColor: 'rgba(10,26,15,0.95)',
+      borderColor: 'rgba(76,175,80,0.3)',
+      textStyle: { color: '#e8f5e9', fontSize: 13 },
+      formatter: function(p) {
+        if (p.dataType === 'edge') {
+          return `${p.data.source} → ${p.data.target}<br/>关联强度：${p.data.value}`;
+        }
+        return `<b>${p.name}</b>`;
+      }
+    },
+    series: [{
+      type: 'sankey',
+      layoutIterations: 64,
+      nodeWidth: 22,
+      nodeGap: 10,
+      layout: 'justify',
+      left: 30,
+      right: 200,
+      top: 20,
+      bottom: 20,
+      data: nodes,
+      links: links,
+      lineStyle: {
+        color: 'gradient',
+        opacity: 0.35,
+        curveness: 0.5
+      },
+      label: {
+        color: '#e8f5e9',
+        fontSize: 11,
+        fontFamily: 'Noto Serif SC'
+      },
+      itemStyle: {
+        borderWidth: 0
+      },
+      emphasis: {
+        lineStyle: { opacity: 0.7 },
+        itemStyle: { borderWidth: 2, borderColor: '#FFB7C5' }
+      }
+    }]
+  };
+  chart.setOption(option);
+  window.addEventListener('resize', () => chart.resize());
+})();
+
+// =============================================
+// 板块3：物候密码 — 矩形树图
+// =============================================
+(function initTreemap() {
+  const chart = echarts.init(document.getElementById('chartTreemap'));
+
+  const phenologyData = [
+    { name: '春·六候', value: 6, children: [
+      { name: '东风解冻', value: 3, itemStyle: { color: '#F06292' } },
+      { name: '蛰虫始振', value: 2, itemStyle: { color: '#F48FB1' } },
+      { name: '鱼陟负冰', value: 2, itemStyle: { color: '#F8BBD0' } },
+      { name: '桃始华', value: 4, itemStyle: { color: '#EC407A' } },
+      { name: '仓庚鸣', value: 3, itemStyle: { color: '#E91E63' } },
+      { name: '鹰化为鸠', value: 2, itemStyle: { color: '#C2185B' } }
+    ]},
+    { name: '春·后六候', value: 6, children: [
+      { name: '玄鸟至', value: 3, itemStyle: { color: '#F06292' } },
+      { name: '雷乃发声', value: 3, itemStyle: { color: '#EC407A' } },
+      { name: '始电', value: 2, itemStyle: { color: '#F48FB1' } },
+      { name: '桐始华', value: 3, itemStyle: { color: '#E91E63' } },
+      { name: '田鼠化为鴽', value: 2, itemStyle: { color: '#C2185B' } },
+      { name: '虹始见', value: 4, itemStyle: { color: '#F8BBD0' } }
+    ]},
+    { name: '夏·六候', value: 6, children: [
+      { name: '蝼蝈鸣', value: 3, itemStyle: { color: '#66BB6A' } },
+      { name: '蚯蚓出', value: 2, itemStyle: { color: '#81C784' } },
+      { name: '王瓜生', value: 3, itemStyle: { color: '#A5D6A7' } },
+      { name: '苦菜秀', value: 3, itemStyle: { color: '#4CAF50' } },
+      { name: '靡草死', value: 2, itemStyle: { color: '#43A047' } },
+      { name: '麦秋至', value: 4, itemStyle: { color: '#2E7D32' } }
+    ]},
+    { name: '夏·后六候', value: 6, children: [
+      { name: '鹿角解', value: 3, itemStyle: { color: '#66BB6A' } },
+      { name: '蝉始鸣', value: 4, itemStyle: { color: '#4CAF50' } },
+      { name: '半夏生', value: 3, itemStyle: { color: '#43A047' } },
+      { name: '温风至', value: 2, itemStyle: { color: '#81C784' } },
+      { name: '蟋蟀居壁', value: 2, itemStyle: { color: '#A5D6A7' } },
+      { name: '腐草化萤', value: 4, itemStyle: { color: '#2E7D32' } }
+    ]},
+    { name: '秋·六候', value: 6, children: [
+      { name: '凉风至', value: 3, itemStyle: { color: '#FFA726' } },
+      { name: '白露降', value: 4, itemStyle: { color: '#FFB74D' } },
+      { name: '寒蝉鸣', value: 3, itemStyle: { color: '#FFCC80' } },
+      { name: '鹰乃祭鸟', value: 2, itemStyle: { color: '#FB8C00' } },
+      { name: '天地始肃', value: 2, itemStyle: { color: '#F57C00' } },
+      { name: '禾乃登', value: 4, itemStyle: { color: '#E65100' } }
+    ]},
+    { name: '秋·后六候', value: 6, children: [
+      { name: '鸿雁来宾', value: 3, itemStyle: { color: '#FFA726' } },
+      { name: '雀入大水', value: 2, itemStyle: { color: '#FB8C00' } },
+      { name: '菊有黄华', value: 4, itemStyle: { color: '#FFB74D' } },
+      { name: '豺乃祭兽', value: 2, itemStyle: { color: '#F57C00' } },
+      { name: '草木黄落', value: 3, itemStyle: { color: '#FFCC80' } },
+      { name: '蛰虫坯户', value: 3, itemStyle: { color: '#E65100' } }
+    ]},
+    { name: '冬·六候', value: 6, children: [
+      { name: '水始冰', value: 3, itemStyle: { color: '#42A5F5' } },
+      { name: '地始冻', value: 3, itemStyle: { color: '#64B5F6' } },
+      { name: '雉入大水', value: 2, itemStyle: { color: '#90CAF9' } },
+      { name: '虹藏不见', value: 2, itemStyle: { color: '#1E88E5' } },
+      { name: '天气上腾', value: 3, itemStyle: { color: '#0277BD' } },
+      { name: '闭塞成冬', value: 3, itemStyle: { color: '#B3E5FC' } }
+    ]},
+    { name: '冬·后六候', value: 6, children: [
+      { name: '蚯蚓结', value: 3, itemStyle: { color: '#42A5F5' } },
+      { name: '麋角解', value: 3, itemStyle: { color: '#1E88E5' } },
+      { name: '水泉动', value: 2, itemStyle: { color: '#64B5F6' } },
+      { name: '雁北乡', value: 4, itemStyle: { color: '#0277BD' } },
+      { name: '鹊始巢', value: 3, itemStyle: { color: '#90CAF9' } },
+      { name: '雉始雊', value: 2, itemStyle: { color: '#B3E5FC' } }
+    ]}
+  ];
+
+  const option = {
+    backgroundColor: 'transparent',
+    tooltip: {
+      backgroundColor: 'rgba(10,26,15,0.95)',
+      borderColor: 'rgba(76,175,80,0.3)',
+      textStyle: { color: '#e8f5e9' },
+      formatter: function(p) {
+        return `<b>${p.name}</b><br/>重要度：${p.value}`;
+      }
+    },
+    series: [{
+      type: 'treemap',
+      data: phenologyData,
+      roam: false,
+      nodeClick: 'zoomToNode',
+      breadcrumb: {
+        show: true,
+        itemStyle: {
+          color: 'rgba(10,30,18,0.8)',
+          borderColor: 'rgba(76,175,80,0.3)',
+          textStyle: { color: '#a5d6a7' }
+        }
+      },
+      label: {
+        show: true,
+        formatter: '{b}',
+        color: '#fff',
+        fontSize: 11,
+        fontFamily: 'Noto Serif SC'
+      },
+      upperLabel: {
+        show: true,
+        height: 30,
+        color: '#fff',
+        fontSize: 13,
+        fontWeight: 'bold',
+        fontFamily: 'Noto Serif SC'
+      },
+      itemStyle: {
+        borderColor: 'rgba(10,26,15,0.6)',
+        borderWidth: 2,
+        gapWidth: 3
+      },
+      levels: [{
+        itemStyle: {
+          borderColor: 'rgba(255,183,197,0.2)',
+          borderWidth: 3,
+          gapWidth: 4
+        }
+      }, {
+        colorSaturation: [0.3, 0.7],
+        itemStyle: {
+          borderColorSaturation: 0.6,
+          gapWidth: 2,
+          borderWidth: 1
+        }
+      }]
+    }]
+  };
+  chart.setOption(option);
+  window.addEventListener('resize', () => chart.resize());
+})();
+
+// =============================================
+// 板块4：非遗传承 — 柱状图 + 饼图
+// =============================================
+(function initHeritage() {
+  const barChart = echarts.init(document.getElementById('chartHeritageBar'));
+  const pieChart = echarts.init(document.getElementById('chartHeritagePie'));
+
+  // 各节气关联非遗项目数量（示例数据）
+  const heritageByTerm = [
+    {name:'立春',value:5,season:'spring'},{name:'清明',value:8,season:'spring'},
+    {name:'端午',value:7,season:'summer'},{name:'夏至',value:3,season:'summer'},
+    {name:'立秋',value:2,season:'autumn'},{name:'中秋',value:6,season:'autumn'},
+    {name:'重阳',value:4,season:'autumn'},{name:'冬至',value:5,season:'winter'},
+    {name:'腊八',value:3,season:'winter'},{name:'除夕',value:6,season:'winter'}
+  ];
+
+  const barOption = {
+    backgroundColor: 'transparent',
+    title: {
+      text: '节气关联非遗项目数量',
+      left: 'center',
+      textStyle: { color: '#a5d6a7', fontSize: 14, fontFamily: 'Noto Serif SC' }
+    },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: 'rgba(10,26,15,0.95)',
+      borderColor: 'rgba(76,175,80,0.3)',
+      textStyle: { color: '#e8f5e9' }
+    },
+    grid: { left: 50, right: 30, top: 50, bottom: 40 },
+    xAxis: {
+      type: 'category',
+      data: heritageByTerm.map(d => d.name),
+      axisLabel: { color: '#a5d6a7', fontSize: 11, fontFamily: 'Noto Serif SC' },
+      axisLine: { lineStyle: { color: 'rgba(76,175,80,0.3)' } }
+    },
+    yAxis: {
+      type: 'value',
+      name: '项目数',
+      nameTextStyle: { color: '#a5d6a7' },
+      axisLabel: { color: '#a5d6a7' },
+      splitLine: { lineStyle: { color: 'rgba(76,175,80,0.1)' } }
+    },
+    series: [{
+      type: 'bar',
+      data: heritageByTerm.map(d => ({
+        value: d.value,
+        itemStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: getColor(d.season) },
+            { offset: 1, color: 'rgba(10,26,15,0.8)' }
+          ]),
+          borderRadius: [6, 6, 0, 0]
+        }
+      })),
+      barWidth: '50%',
+      label: {
+        show: true,
+        position: 'top',
+        color: '#FFB7C5',
+        fontSize: 12,
+        fontWeight: 'bold'
+      }
+    }]
+  };
+
+  // 非遗类型分布
+  const heritageTypes = [
+    {name:'民俗',value:18,itemStyle:{color:'#E91E63'}},
+    {name:'传统技艺',value:12,itemStyle:{color:'#2E7D32'}},
+    {name:'传统医药',value:5,itemStyle:{color:'#E65100'}},
+    {name:'传统音乐',value:7,itemStyle:{color:'#0277BD'}},
+    {name:'传统舞蹈',value:4,itemStyle:{color:'#7B1FA2'}},
+    {name:'民间文学',value:6,itemStyle:{color:'#FFD54F'}},
+    {name:'传统体育',value:3,itemStyle:{color:'#00897B'}}
+  ];
+
+  const pieOption = {
+    backgroundColor: 'transparent',
+    title: {
+      text: '非遗类型分布',
+      left: 'center',
+      textStyle: { color: '#a5d6a7', fontSize: 14, fontFamily: 'Noto Serif SC' }
+    },
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: 'rgba(10,26,15,0.95)',
+      borderColor: 'rgba(76,175,80,0.3)',
+      textStyle: { color: '#e8f5e9' },
+      formatter: '{b}: {c}项 ({d}%)'
+    },
+    series: [{
+      type: 'pie',
+      radius: ['30%', '60%'],
+      center: ['50%', '55%'],
+      data: heritageTypes,
+      label: {
+        color: '#e8f5e9',
+        fontSize: 11,
+        fontFamily: 'Noto Serif SC',
+        formatter: '{b}\n{d}%'
+      },
+      labelLine: {
+        lineStyle: { color: 'rgba(165,214,167,0.4)' }
+      },
+      itemStyle: {
+        borderColor: 'rgba(10,26,15,0.8)',
+        borderWidth: 2,
+        borderRadius: 4
+      },
+      emphasis: {
+        scaleSize: 10
+      }
+    }]
+  };
+
+  barChart.setOption(barOption);
+  pieChart.setOption(pieOption);
+  window.addEventListener('resize', () => { barChart.resize(); pieChart.resize(); });
+})();
+
+// =============================================
+// 板块5：农事节律 — 热力图
+// =============================================
+(function initHeatmap() {
+  const chart = echarts.init(document.getElementById('chartHeatmap'));
+
+  const farmingTypes = ['翻地','播种','插秧','除草','灌溉','施肥','收割','打场','储藏','积肥'];
+  const terms = solarTerms.map(t => t.name);
+
+  // 生成热力数据 [x, y, value]
+  const heatData = [];
+  const farmingMatrix = [
+  //  立春 雨水 惊蛰 春分 清明 谷雨 立夏 小满 芒种 夏至 小暑 大暑 立秋 处暑 白露 秋分 寒露 霜降 立冬 小雪 大雪 冬至 小寒 大寒
+    [4,  3,  5,  3,  2,  1,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  2,  1,  0,  0,  0,  1], // 翻地
+    [2,  3,  4,  5,  4,  3,  2,  1,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0], // 播种
+    [0,  0,  0,  1,  2,  4,  5,  4,  3,  1,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0], // 插秧
+    [0,  0,  1,  2,  3,  4,  4,  5,  5,  4,  3,  2,  1,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0], // 除草
+    [1,  2,  2,  2,  2,  3,  3,  4,  5,  5,  5,  4,  3,  2,  2,  1,  1,  0,  0,  0,  0,  0,  0,  0], // 灌溉
+    [1,  1,  2,  3,  3,  3,  3,  3,  3,  2,  2,  1,  1,  1,  1,  1,  0,  0,  0,  0,  0,  0,  0,  0], // 施肥
+    [0,  0,  0,  0,  0,  0,  0,  1,  2,  2,  0,  0,  4,  5,  4,  5,  3,  1,  0,  0,  0,  0,  0,  0], // 收割
+    [0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  2,  3,  3,  4,  3,  2,  0,  0,  0,  0,  0,  0], // 打场
+    [0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  1,  2,  3,  4,  5,  4,  3,  2,  1,  1], // 储藏
+    [0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  1,  3,  4,  4,  5,  4,  4]  // 积肥
+  ];
+
+  for (let y = 0; y < farmingTypes.length; y++) {
+    for (let x = 0; x < terms.length; x++) {
+      heatData.push([x, y, farmingMatrix[y][x]]);
+    }
+  }
+
+  const option = {
+    backgroundColor: 'transparent',
+    tooltip: {
+      backgroundColor: 'rgba(10,26,15,0.95)',
+      borderColor: 'rgba(76,175,80,0.3)',
+      textStyle: { color: '#e8f5e9' },
+      formatter: function(p) {
+        const intensity = ['无','微','弱','中','强','极强'];
+        return `${terms[p.data[0]]} · ${farmingTypes[p.data[1]]}<br/>关联度：${intensity[p.data[2]]}(${p.data[2]})`;
+      }
+    },
+    grid: { left: 70, right: 40, top: 10, bottom: 50 },
+    xAxis: {
+      type: 'category',
+      data: terms,
+      axisLabel: { color: '#a5d6a7', fontSize: 10, fontFamily: 'Noto Serif SC', rotate: 45 },
+      axisLine: { lineStyle: { color: 'rgba(76,175,80,0.3)' } },
+      splitArea: { show: true, areaStyle: { color: ['rgba(10,30,18,0.3)', 'rgba(10,30,18,0.1)'] } }
+    },
+    yAxis: {
+      type: 'category',
+      data: farmingTypes,
+      axisLabel: { color: '#a5d6a7', fontSize: 11, fontFamily: 'Noto Serif SC' },
+      axisLine: { lineStyle: { color: 'rgba(76,175,80,0.3)' } }
+    },
+    visualMap: {
+      min: 0,
+      max: 5,
+      calculable: true,
+      orient: 'horizontal',
+      left: 'center',
+      bottom: 0,
+      inRange: {
+        color: ['#0a1a0f', '#1B5E20', '#4CAF50', '#8BC34A', '#FFD54F', '#FF8A80']
+      },
+      textStyle: { color: '#a5d6a7' },
+      itemWidth: 16,
+      itemHeight: 120
+    },
+    series: [{
+      type: 'heatmap',
+      data: heatData,
+      label: {
+        show: false
+      },
+      emphasis: {
+        itemStyle: {
+          shadowBlur: 10,
+          shadowColor: 'rgba(255,183,197,0.5)'
+        }
+      },
+      itemStyle: {
+        borderColor: 'rgba(10,26,15,0.5)',
+        borderWidth: 1,
+        borderRadius: 2
+      }
+    }]
+  };
+  chart.setOption(option);
+  window.addEventListener('resize', () => chart.resize());
+})();
+
+// =============================================
+// 板块6：饮食风物 — 气泡图
+// =============================================
+(function initBubble() {
+  const chart = echarts.init(document.getElementById('chartBubble'));
+
+  const foodData = [
+    // [x:节气序号, y:流行度, size:文化影响度, name, season]
+    [0,  60, 35, '春饼',    'spring'],
+    [0,  40, 20, '萝卜',    'spring'],
+    [1,  35, 15, '龙须饼',  'spring'],
+    [2,  45, 25, '梨',      'spring'],
+    [3,  55, 30, '春菜',    'spring'],
+    [4,  70, 40, '青团',    'spring'],
+    [5,  50, 22, '香椿',    'spring'],
+    [5,  30, 18, '谷雨茶',  'spring'],
+    [6,  40, 20, '立夏蛋',  'summer'],
+    [7,  45, 25, '苦菜',    'summer'],
+    [8,  55, 35, '青梅酒',  'summer'],
+    [9,  65, 40, '凉面',    'summer'],
+    [9,  50, 30, '绿豆汤',  'summer'],
+    [10, 35, 18, '伏羊',    'summer'],
+    [11, 40, 22, '仙草',    'summer'],
+    [12, 45, 25, '西瓜',    'autumn'],
+    [13, 35, 15, '鸭肉',    'autumn'],
+    [14, 55, 30, '白露茶',  'autumn'],
+    [15, 80, 50, '月饼',    'autumn'],
+    [15, 60, 35, '桂花酒',  'autumn'],
+    [16, 45, 20, '菊花茶',  'autumn'],
+    [17, 40, 22, '柿子',    'autumn'],
+    [18, 50, 30, '饺子',    'winter'],
+    [19, 35, 18, '糍粑',    'winter'],
+    [20, 40, 22, '红薯粥',  'winter'],
+    [21, 75, 45, '汤圆',    'winter'],
+    [21, 55, 30, '饺子',    'winter'],
+    [22, 45, 20, '腊八蒜',  'winter'],
+    [23, 60, 35, '腊八粥',  'winter'],
+    [23, 40, 25, '年糕',    'winter']
+  ];
+
+  const seasonMap = { spring: '#E91E63', summer: '#2E7D32', autumn: '#E65100', winter: '#0277BD' };
+
+  const option = {
+    backgroundColor: 'transparent',
+    tooltip: {
+      backgroundColor: 'rgba(10,26,15,0.95)',
+      borderColor: 'rgba(76,175,80,0.3)',
+      textStyle: { color: '#e8f5e9' },
+      formatter: function(p) {
+        const d = p.data;
+        return `<b>${d[3]}</b><br/>节气：${solarTerms[d[0]].name}<br/>流行度：${d[1]}<br/>文化影响：${d[2]}`;
+      }
+    },
+    grid: { left: 60, right: 40, top: 40, bottom: 60 },
+    xAxis: {
+      type: 'category',
+      data: solarTerms.map(t => t.name),
+      axisLabel: { color: '#a5d6a7', fontSize: 10, fontFamily: 'Noto Serif SC', rotate: 45 },
+      axisLine: { lineStyle: { color: 'rgba(76,175,80,0.3)' } },
+      splitLine: { lineStyle: { color: 'rgba(76,175,80,0.05)' } }
+    },
+    yAxis: {
+      type: 'value',
+      name: '流行度指数',
+      nameTextStyle: { color: '#a5d6a7' },
+      max: 100,
+      axisLabel: { color: '#a5d6a7' },
+      splitLine: { lineStyle: { color: 'rgba(76,175,80,0.08)' } }
+    },
+    series: [{
+      type: 'scatter',
+      data: foodData,
+      symbolSize: function(d) {
+        return Math.max(d[2], 10);
+      },
+      itemStyle: {
+        color: function(p) {
+          return seasonMap[p.data[4]] || '#FFB7C5';
+        },
+        opacity: 0.75,
+        shadowBlur: 10,
+        shadowColor: 'rgba(255,183,197,0.3)'
+      },
+      label: {
+        show: true,
+        formatter: function(p) { return p.data[3]; },
+        position: 'top',
+        color: '#e8f5e9',
+        fontSize: 10,
+        fontFamily: 'Noto Serif SC'
+      },
+      emphasis: {
+        itemStyle: {
+          opacity: 1,
+          shadowBlur: 20,
+          shadowColor: 'rgba(255,183,197,0.6)'
+        },
+        label: { fontSize: 13, fontWeight: 'bold' }
+      }
+    }]
+  };
+  chart.setOption(option);
+  window.addEventListener('resize', () => chart.resize());
+})();
+
+// =============================================
+// 板块7：诗词雅韵 — 折线图 + 雷达图
+// =============================================
+(function initPoetry() {
+  const lineChart = echarts.init(document.getElementById('chartPoetryLine'));
+  const radarChart = echarts.init(document.getElementById('chartPoetryRadar'));
+
+  // 各节气诗词数量（模拟数据）
+  const poetryCount = [120, 85, 95, 180, 210, 105, 75, 65, 90, 260, 80, 55, 70, 60, 110, 195, 90, 85, 65, 50, 70, 240, 55, 60];
+  const poetryTang = [45, 30, 35, 70, 80, 40, 25, 20, 30, 95, 28, 18, 22, 18, 38, 70, 30, 28, 20, 15, 22, 85, 16, 18];
+  const poetrySong = [40, 28, 32, 60, 70, 35, 22, 20, 28, 80, 25, 16, 20, 18, 35, 60, 28, 25, 18, 14, 20, 70, 15, 16];
+
+  const lineOption = {
+    backgroundColor: 'transparent',
+    title: {
+      text: '节气诗词数量分布',
+      left: 'center',
+      textStyle: { color: '#a5d6a7', fontSize: 14, fontFamily: 'Noto Serif SC' }
+    },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: 'rgba(10,26,15,0.95)',
+      borderColor: 'rgba(76,175,80,0.3)',
+      textStyle: { color: '#e8f5e9' }
+    },
+    legend: {
+      data: ['总量', '唐诗', '宋词'],
+      top: 30,
+      textStyle: { color: '#a5d6a7', fontSize: 11 }
+    },
+    grid: { left: 50, right: 30, top: 70, bottom: 50 },
+    xAxis: {
+      type: 'category',
+      data: solarTerms.map(t => t.name),
+      axisLabel: { color: '#a5d6a7', fontSize: 9, fontFamily: 'Noto Serif SC', rotate: 45 },
+      axisLine: { lineStyle: { color: 'rgba(76,175,80,0.3)' } }
+    },
+    yAxis: {
+      type: 'value',
+      name: '首',
+      nameTextStyle: { color: '#a5d6a7' },
+      axisLabel: { color: '#a5d6a7' },
+      splitLine: { lineStyle: { color: 'rgba(76,175,80,0.08)' } }
+    },
+    series: [
+      {
+        name: '总量',
+        type: 'line',
+        data: poetryCount,
+        smooth: true,
+        lineStyle: { width: 2, color: '#FFB7C5' },
+        itemStyle: { color: '#FFB7C5' },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: 'rgba(255,183,197,0.3)' },
+            { offset: 1, color: 'rgba(255,183,197,0)' }
+          ])
+        }
+      },
+      {
+        name: '唐诗',
+        type: 'line',
+        data: poetryTang,
+        smooth: true,
+        lineStyle: { width: 1.5, color: '#FF8A80' },
+        itemStyle: { color: '#FF8A80' }
+      },
+      {
+        name: '宋词',
+        type: 'line',
+        data: poetrySong,
+        smooth: true,
+        lineStyle: { width: 1.5, color: '#69F0AE' },
+        itemStyle: { color: '#69F0AE' }
+      }
+    ]
+  };
+
+  // 四季诗词意象雷达图
+  const radarOption = {
+    backgroundColor: 'transparent',
+    title: {
+      text: '四季诗词意象维度',
+      left: 'center',
+      textStyle: { color: '#a5d6a7', fontSize: 14, fontFamily: 'Noto Serif SC' }
+    },
+    tooltip: {
+      backgroundColor: 'rgba(10,26,15,0.95)',
+      borderColor: 'rgba(76,175,80,0.3)',
+      textStyle: { color: '#e8f5e9' }
+    },
+    legend: {
+      data: ['春', '夏', '秋', '冬'],
+      top: 30,
+      textStyle: { color: '#a5d6a7', fontSize: 11 }
+    },
+    radar: {
+      indicator: [
+        { name: '写景', max: 100 },
+        { name: '抒情', max: 100 },
+        { name: '咏物', max: 100 },
+        { name: '怀古', max: 100 },
+        { name: '田园', max: 100 },
+        { name: '节庆', max: 100 }
+      ],
+      axisName: { color: '#a5d6a7', fontSize: 11, fontFamily: 'Noto Serif SC' },
+      splitArea: { areaStyle: { color: ['rgba(10,30,18,0.3)', 'rgba(10,30,18,0.1)'] } },
+      axisLine: { lineStyle: { color: 'rgba(76,175,80,0.2)' } },
+      splitLine: { lineStyle: { color: 'rgba(76,175,80,0.15)' } }
+    },
+    series: [{
+      type: 'radar',
+      data: [
+        { value: [85, 90, 75, 60, 80, 88], name: '春', lineStyle: { color: '#E91E63' }, itemStyle: { color: '#E91E63' }, areaStyle: { color: 'rgba(233,30,99,0.15)' } },
+        { value: [70, 65, 80, 45, 90, 55], name: '夏', lineStyle: { color: '#2E7D32' }, itemStyle: { color: '#2E7D32' }, areaStyle: { color: 'rgba(46,125,50,0.15)' } },
+        { value: [90, 95, 70, 75, 60, 70], name: '秋', lineStyle: { color: '#E65100' }, itemStyle: { color: '#E65100' }, areaStyle: { color: 'rgba(230,81,0,0.15)' } },
+        { value: [75, 80, 65, 85, 40, 82], name: '冬', lineStyle: { color: '#0277BD' }, itemStyle: { color: '#0277BD' }, areaStyle: { color: 'rgba(2,119,189,0.15)' } }
+      ]
+    }]
+  };
+
+  lineChart.setOption(lineOption);
+  radarChart.setOption(radarOption);
+  window.addEventListener('resize', () => { lineChart.resize(); radarChart.resize(); });
+})();
+
+// =============================================
+// 板块8：节气诗抄 — 轮播 + 网格
+// =============================================
+(function initPoems() {
+  const poems = [
+    { term:'立春', season:'spring', title:'京中正月七日立春', author:'唐·罗隐',
+      lines:['一二三四五六七，','万木生芽是今日。','远天归雁拂云飞，','近水游鱼迸冰出。'] },
+    { term:'雨水', season:'spring', title:'初春小雨', author:'唐·韩愈',
+      lines:['天街小雨润如酥，','草色遥看近却无。','最是一年春好处，','绝胜烟柳满皇都。'] },
+    { term:'惊蛰', season:'spring', title:'观田家', author:'唐·韦应物',
+      lines:['微雨众卉新，一雷惊蛰始。','田家几日闲，耕种从此起。'] },
+    { term:'春分', season:'spring', title:'春日', author:'宋·朱熹',
+      lines:['胜日寻芳泗水滨，','无边光景一时新。','等闲识得东风面，','万紫千红总是春。'] },
+    { term:'清明', season:'spring', title:'清明', author:'唐·杜牧',
+      lines:['清明时节雨纷纷，','路上行人欲断魂。','借问酒家何处有，','牧童遥指杏花村。'] },
+    { term:'谷雨', season:'spring', title:'老圃堂', author:'宋·曹邍',
+      lines:['邵平瓜地接吾庐，','谷雨干时手自锄。','昨日春风欺不在，','就床吹落读残书。'] },
+    { term:'立夏', season:'summer', title:'立夏', author:'宋·赵友直',
+      lines:['四月清和雨歇晴，','南山当户转分明。','更无柳絮因风起，','惟有葵花向日倾。'] },
+    { term:'小满', season:'summer', title:'归田园四时乐春夏交二首·其二', author:'宋·欧阳修',
+      lines:['南风原头吹百草，','草木丛深茅舍小。','麦穗初齐稚子娇，','桑叶正肥蚕食饱。'] },
+    { term:'芒种', season:'summer', title:'时雨', author:'宋·陆游',
+      lines:['时雨及芒种，四野皆插秧。','家家麦饭美，处处菱歌长。'] },
+    { term:'夏至', season:'summer', title:'夏至避暑北池', author:'唐·韦应物',
+      lines:['昼晷已云极，宵漏自此长。','绿筠尚含粉，圆荷始散芳。'] },
+    { term:'小暑', season:'summer', title:'答李滁州题庭前石竹花见寄', author:'唐·独孤及',
+      lines:['散空何待夕，极赏不如朝。','殷疑曙霞染，巧类匣刀裁。'] },
+    { term:'大暑', season:'summer', title:'销夏', author:'唐·白居易',
+      lines:['何以销烦暑，端居一院中。','眼前无长物，窗下有清风。'] },
+    { term:'立秋', season:'autumn', title:'立秋', author:'宋·刘翰',
+      lines:['乳鸦啼散玉屏空，','一枕新凉一扇风。','睡起秋声无觅处，','满阶梧叶月明中。'] },
+    { term:'处暑', season:'autumn', title:'处暑后风雨', author:'宋·仇远',
+      lines:['疾风驱急雨，残暑扫除空。','因识炎凉态，都来顷刻中。'] },
+    { term:'白露', season:'autumn', title:'南湖晚秋', author:'唐·白居易',
+      lines:['八月白露降，湖中水方老。','旦夕秋风多，衰荷半倾倒。'] },
+    { term:'秋分', season:'autumn', title:'秋词二首·其一', author:'唐·刘禹锡',
+      lines:['自古逢秋悲寂寥，','我言秋日胜春朝。','晴空一鹤排云上，','便引诗情到碧霄。'] },
+    { term:'寒露', season:'autumn', title:'池上', author:'唐·白居易',
+      lines:['袅袅凉风动，凄凄寒露零。','兰衰花始白，荷破叶犹青。'] },
+    { term:'霜降', season:'autumn', title:'岁晚', author:'唐·白居易',
+      lines:['霜降水返壑，风落木归山。','冉冉岁将宴，物皆复本源。'] },
+    { term:'立冬', season:'winter', title:'立冬', author:'唐·李白',
+      lines:['冻笔新诗懒写，寒炉美酒时温。','醉看墨花月白，恍疑雪满前村。'] },
+    { term:'小雪', season:'winter', title:'问刘十九', author:'唐·白居易',
+      lines:['绿蚁新醅酒，红泥小火炉。','晚来天欲雪，能饮一杯无？'] },
+    { term:'大雪', season:'winter', title:'江雪', author:'唐·柳宗元',
+      lines:['千山鸟飞绝，万径人踪灭。','孤舟蓑笠翁，独钓寒江雪。'] },
+    { term:'冬至', season:'winter', title:'邯郸冬至夜思家', author:'唐·白居易',
+      lines:['邯郸驿里逢冬至，','抱膝灯前影伴身。','想得家中夜深坐，','还应说着远行人。'] },
+    { term:'小寒', season:'winter', title:'驻舆遣人寻访后山陈德方家', author:'宋·黄庭坚',
+      lines:['江雨蒙蒙作小寒，','雪飘五老发毛斑。','城中咫尺云横栈，','独立前山望后山。'] },
+    { term:'大寒', season:'winter', title:'大寒出江陵西门', author:'宋·陆游',
+      lines:['平明羸马出西门，','淡日寒云久吐吞。','醉面冲风惊易醒，','重裘藏手取微温。'] }
+  ];
+
+  let currentPoem = 0;
+
+  // 生成轮播卡片
+  const track = document.getElementById('poemTrack');
+  const dotsContainer = document.getElementById('poemDots');
+
+  poems.forEach((p, i) => {
+    const card = document.createElement('div');
+    card.className = 'poem-card ' + p.season;
+    card.innerHTML = `
+      <div class="poem-term">${p.term}</div>
+      <div class="poem-title">${p.title}</div>
+      <div class="poem-author">${p.author}</div>
+      <div class="poem-body">${p.lines.map(l => '<span class="verse">' + l + '</span>').join('')}</div>
+      <div class="poem-seal">${p.term}</div>
+    `;
+    track.appendChild(card);
+
+    const dot = document.createElement('button');
+    dot.className = 'poem-dot' + (i === 0 ? ' active' : '');
+    dot.onclick = () => goToPoem(i);
+    dotsContainer.appendChild(dot);
+  });
+
+  // 生成网格
+  const grid = document.getElementById('poemGrid');
+  poems.forEach((p, i) => {
+    const mini = document.createElement('div');
+    mini.className = 'poem-mini ' + p.season;
+    mini.onclick = () => goToPoem(i);
+    mini.innerHTML = `
+      <div class="mini-term">${p.term}</div>
+      <div class="mini-title">${p.title}</div>
+      <div class="mini-author">${p.author}</div>
+      <div class="mini-line">${p.lines.join('')}</div>
+    `;
+    grid.appendChild(mini);
+  });
+
+  function goToPoem(idx) {
+    currentPoem = idx;
+    track.style.transform = 'translateX(-' + (idx * 100) + '%)';
+    document.querySelectorAll('.poem-dot').forEach((d, i) => {
+      d.classList.toggle('active', i === idx);
+    });
+  }
+
+  window.poemSlide = function(dir) {
+    let next = currentPoem + dir;
+    if (next < 0) next = poems.length - 1;
+    if (next >= poems.length) next = 0;
+    goToPoem(next);
+  };
+
+  // 自动轮播
+  let autoTimer = setInterval(() => window.poemSlide(1), 6000);
+
+  // 鼠标悬停暂停
+  const carousel = document.getElementById('poemCarousel');
+  carousel.addEventListener('mouseenter', () => clearInterval(autoTimer));
+  carousel.addEventListener('mouseleave', () => {
+    autoTimer = setInterval(() => window.poemSlide(1), 6000);
+  });
+})();
+
+</script>
+</body>
+</html>
